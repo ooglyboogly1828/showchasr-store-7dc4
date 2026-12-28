@@ -136,6 +136,15 @@ nav {
   gap: 6px;
   padding-block: 16px;
 }
+/* The chevron flips when the menu is open, overshooting and settling back. */
+.drop > button .chev {
+  display: inline-flex;
+  transition: transform 0.42s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.drop > button[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+/* The menu unfolds out of the button instead of popping into place. */
 .dropdown {
   position: absolute;
   top: 100%;
@@ -146,11 +155,41 @@ nav {
   background: #161619;
   box-shadow: 0 8px 24px #0008;
   border-radius: 10px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-10px) scale(0.92);
+  transform-origin: top center;
+  transition:
+    opacity 0.15s ease,
+    transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1),
+    visibility 0s linear 0.3s;
+}
+.dropdown.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 0.2s ease,
+    transform 0.45s cubic-bezier(0.22, 1.2, 0.36, 1),
+    visibility 0s;
 }
 .dropdown a {
   display: block;
   padding: 13px;
   border-radius: 6px;
+  opacity: 0;
+  transform: translateY(-7px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1),
+    background 0.18s ease;
+}
+.dropdown.open a {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--i, 0) * 45ms);
 }
 .dropdown a:hover {
   background: #242428;

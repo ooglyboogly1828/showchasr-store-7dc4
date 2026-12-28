@@ -6,3 +6,4 @@ out/
 !.env.example
 .burrow-port
 .gstack/
+scripts/.*-bundle.js

@@ -667,17 +667,27 @@ function App() {
                 aria-expanded={nav === 'filter'}
                 onClick={() => setNav(nav === 'filter' ? null : 'filter')}
               >
-                Stands <ChevronDown size={16} />
+                Stands{' '}
+                <span className="chev" aria-hidden="true">
+                  <ChevronDown size={16} />
+                </span>
               </button>
-              {nav === 'filter' && (
-                <div className="dropdown">
-                  {filters.map((f) => (
-                    <a key={f} href="#stands" onClick={() => setFilter(f)}>
-                      {f === 'All stands' ? f : f + ' stands'}
-                    </a>
-                  ))}
-                </div>
-              )}
+              {/* Always mounted so it can animate open and closed. */}
+              <div className={'dropdown' + (nav === 'filter' ? ' open' : '')}>
+                {filters.map((f, i) => (
+                  <a
+                    key={f}
+                    href="#stands"
+                    style={{ '--i': i } as CSSProperties}
+                    onClick={() => {
+                      setFilter(f)
+                      setNav(null)
+                    }}
+                  >
+                    {f === 'All stands' ? f : f + ' stands'}
+                  </a>
+                ))}
+              </div>
             </div>
             <a
               className="mobileLink"
