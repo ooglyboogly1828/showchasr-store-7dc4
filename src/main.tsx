@@ -191,12 +191,19 @@ function store(key: string, value: unknown) {
 }
 function Brand() {
   return (
-    <a className="brand" href="#home" aria-label="Showchasr home">
+    <a
+      className="brand"
+      href="#home"
+      aria-label="Showchasr home"
+      onClick={() => scrollToId('home')}
+    >
       <svg aria-hidden="true" viewBox="0 0 48 44" fill="currentColor">
         <path d="M3 12 15 5l-4 7-5 22zM11 10 25 3l-6 8-7 27-4-4zM23 5 47 5l-9 35H14z" />
         <path fill="#0c0c0e" d="M34 9 21 26h8l-4 11 15-17h-8z" />
       </svg>
-      SHOW<span>CHASR</span>
+      <span className="wordmark">
+        SHOW<span>CHASR</span>
+      </span>
     </a>
   )
 }
@@ -353,6 +360,9 @@ function Hero({ build }: { build: () => void }) {
 }
 function isShopPage() {
   return location.hash === '#shop' || location.hash === '#shop-faq'
+}
+function scrollToId(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 function App() {
   const [filter, setFilter] = useState<Filter>('All stands')
@@ -530,21 +540,39 @@ function App() {
           }}
         >
           <Brand />
-          <a
-            className="mobileLink shopTab"
-            href="#shop"
-            aria-current={shopping ? 'page' : undefined}
-          >
-            Shop
-          </a>
+          <nav className="tabs" aria-label="Primary pages">
+            <a
+              href="#home"
+              aria-current={shopping ? undefined : 'page'}
+              onClick={() => scrollToId('home')}
+            >
+              Home
+            </a>
+            <a
+              href="#shop"
+              aria-current={shopping ? 'page' : undefined}
+              onClick={() => scrollToId('shop')}
+            >
+              Shop
+            </a>
+          </nav>
           <nav
             className={nav === 'menu' ? 'expanded' : ''}
             aria-label="Main navigation"
           >
             <a
-              className="shopTab"
+              className="tabLink"
+              href="#home"
+              aria-current={shopping ? undefined : 'page'}
+              onClick={() => scrollToId('home')}
+            >
+              Home
+            </a>
+            <a
+              className="tabLink"
               href="#shop"
               aria-current={shopping ? 'page' : undefined}
+              onClick={() => scrollToId('shop')}
             >
               Shop
             </a>
@@ -573,11 +601,20 @@ function App() {
             <a
               className="mobileLink"
               href="#stands"
-              onClick={() => setFilter('All stands')}
+              onClick={() => {
+                setFilter('All stands')
+                scrollToId('stands')
+              }}
             >
-              Explore stands
+              Featured stands
             </a>
-            <a href="#custom">How it works</a>
+            <a
+              className="mobileLink"
+              href="#custom"
+              onClick={() => scrollToId('custom')}
+            >
+              How it works
+            </a>
             <a href={shopping ? '#shop-faq' : '#faq'}>FAQ</a>
             <a href={emailLink()}>Email us</a>
             <div className="mobileLink">{customButton}</div>
@@ -644,6 +681,11 @@ function App() {
         ) : (
           <>
             <Hero build={() => build()} />
+            <div className="wrap jumpBar">
+              <span className="jumpLabel">On this page</span>
+              <a href="#stands">Featured stands</a>
+              <a href="#custom">How it works</a>
+            </div>
             <section className="wrap catalog" id="stands">
               <div className="sectionHead">
                 <h2>
