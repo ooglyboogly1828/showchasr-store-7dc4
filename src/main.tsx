@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -364,17 +365,92 @@ function isShopPage() {
 function scrollToId(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
+type TabKey = 'home' | 'shop'
+/**
+ * A single underline that slides between the Home and Shop tabs. It overshoots
+ * the target and settles back, so the move reads as one continuous gesture.
+ */
+function TabIndicator({
+  active,
+  offset,
+}: {
+  active: TabKey
+  offset: number
+}) {
+  const [style, setStyle] = useState<CSSProperties>({ opacity: 0 })
+  const [settled, setSettled] = useState(false)
+  const placed = useRef(false)
+  const self = useRef<HTMLSpanElement>(null)
+  const measure = useCallback(() => {
+    const nav = self.current?.closest('nav')
+    const text = nav?.querySelector<HTMLElement>(
+      `[data-tab="${active}"] .tabText`,
+    )
+    if (!nav || !text) return
+    const navRect = nav.getBoundingClientRect()
+    // Absolute children sit against the padding box, so skip the border.
+    const originX = navRect.left + nav.clientLeft
+    const originY = navRect.top + nav.clientTop
+    const rect = text.getBoundingClientRect()
+    setStyle({
+      opacity: 1,
+      transform: `translateX(${rect.left - originX}px)`,
+      width: `${rect.width}px`,
+      top: `${rect.bottom - originY + offset}px`,
+    })
+    // The first placement should not slide in from the edge.
+    if (placed.current) setSettled(true)
+    else placed.current = true
+  }, [active, offset])
+  useLayoutEffect(measure, [measure])
+  useEffect(() => {
+    window.addEventListener('resize', measure)
+    document.fonts?.ready.then(measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
+  return (
+    <span
+      ref={self}
+      className={'tabIndicator' + (settled ? '' : ' instant')}
+      style={style}
+      aria-hidden="true"
+    />
+  )
+}
 function App() {
   const [filter, setFilter] = useState<Filter>('All stands')
   const [nav, setNav] = useState<'menu' | 'filter' | null>(null)
   const [panel, setPanel] = useState<Panel>(null)
   const [reference, setReference] = useState<CustomStand>()
   const [shopping, setShopping] = useState(isShopPage)
+  const [view, setView] = useState<{ key: TabKey; phase: 'in' | 'out' }>(() => ({
+    key: isShopPage() ? 'shop' : 'home',
+    phase: 'in',
+  }))
+  const viewKey = useRef(view.key)
+  const swap = useRef<number>()
+  useEffect(() => {
+    viewKey.current = view.key
+  }, [view.key])
   useEffect(() => {
     function navigate() {
-      setShopping(isShopPage())
+      const target: TabKey = isShopPage() ? 'shop' : 'home'
+      setShopping(target === 'shop')
       setPanel(null)
       setNav(null)
+      window.clearTimeout(swap.current)
+      if (target === viewKey.current) {
+        setView((v) => (v.phase === 'out' ? { ...v, phase: 'in' } : v))
+        return
+      }
+      // Let the current page fade out before the other one fades in.
+      const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 0
+        : 170
+      setView((v) => ({ ...v, phase: 'out' }))
+      swap.current = window.setTimeout(() => {
+        setView({ key: target, phase: 'in' })
+      }, delay)
     }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
@@ -383,7 +459,7 @@ function App() {
     // A link can target a section that was not mounted on the previous page.
     const target = document.getElementById(location.hash.slice(1))
     target?.scrollIntoView({ behavior: 'instant' })
-  }, [shopping])
+  }, [view.key])
   const [likes, setLikes] = useState<string[]>(() => {
     const data = getLocal('saved')
     return allStands
@@ -542,39 +618,44 @@ function App() {
           <Brand />
           <nav className="tabs" aria-label="Primary pages">
             <a
+              data-tab="home"
               href="#home"
               aria-current={shopping ? undefined : 'page'}
               onClick={() => scrollToId('home')}
             >
-              Home
+              <span className="tabText">Home</span>
             </a>
             <a
+              data-tab="shop"
               href="#shop"
               aria-current={shopping ? 'page' : undefined}
               onClick={() => scrollToId('shop')}
             >
-              Shop
+              <span className="tabText">Shop</span>
             </a>
+            <TabIndicator active={shopping ? 'shop' : 'home'} offset={4} />
           </nav>
           <nav
-            className={nav === 'menu' ? 'expanded' : ''}
+            className={'mainNav' + (nav === 'menu' ? ' expanded' : '')}
             aria-label="Main navigation"
           >
             <a
               className="tabLink"
+              data-tab="home"
               href="#home"
               aria-current={shopping ? undefined : 'page'}
               onClick={() => scrollToId('home')}
             >
-              Home
+              <span className="tabText">Home</span>
             </a>
             <a
               className="tabLink"
+              data-tab="shop"
               href="#shop"
               aria-current={shopping ? 'page' : undefined}
               onClick={() => scrollToId('shop')}
             >
-              Shop
+              <span className="tabText">Shop</span>
             </a>
             <div
               className="drop"
@@ -618,6 +699,7 @@ function App() {
             <a href={shopping ? '#shop-faq' : '#faq'}>FAQ</a>
             <a href={emailLink()}>Email us</a>
             <div className="mobileLink">{customButton}</div>
+            <TabIndicator active={shopping ? 'shop' : 'home'} offset={7} />
           </nav>
           <div className="navActions">
             <button
@@ -649,133 +731,138 @@ function App() {
         </div>
       </header>
       <main>
-        {shopping ? (
-          <section className="wrap shop" id="shop">
-            <div className="eyebrow">
-              <Streaks />
-              Showchasr collection
-            </div>
-            <h1>
-              Shop <span>stands</span>
-            </h1>
-            <p>
-              Need help choosing a stand?{' '}
-              <a className="emailLink" href={emailLink()}>
-                Email our team
-              </a>
-            </p>
-            <div className="grid" data-filter="All stands">
-              {products.map(tile)}
-              <button className="newTile" onClick={() => build()}>
-                <PencilRuler />
-                <b>Want a custom stand?</b>
-                <span>
-                  Design your own <ArrowUpRight size={17} />
-                </span>
-              </button>
-            </div>
-            <p className="muted">
-              Design previews only. Cards and cases not included.
-            </p>
-          </section>
-        ) : (
-          <>
-            <Hero build={() => build()} />
-            <div className="wrap jumpBar">
-              <span className="jumpLabel">On this page</span>
-              <a href="#stands">Featured stands</a>
-              <a href="#custom">How it works</a>
-            </div>
-            <section className="wrap catalog" id="stands">
-              <div className="sectionHead">
-                <h2>
-                  <Streaks />
-                  Featured stands
-                </h2>
-                <div
-                  className="filters"
-                  role="group"
-                  aria-label="Filter stands"
-                >
-                  {filters.map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => setFilter(f)}
-                      aria-pressed={f === filter}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
+        <div className={'page ' + view.phase}>
+          {view.key === 'shop' ? (
+            <section className="wrap shop" id="shop">
+              <div className="eyebrow">
+                <Streaks />
+                Showchasr collection
               </div>
-              <div className="grid" data-filter={filter}>
-                {stands
-                  .filter((s) => filter === 'All stands' || s.type === filter)
-                  .map(tile)}
+              <h1>
+                Shop <span>stands</span>
+              </h1>
+              <p>
+                Need help choosing a stand?{' '}
+                <a className="emailLink" href={emailLink()}>
+                  Email our team
+                </a>
+              </p>
+              <div className="grid" data-filter="All stands">
+                {products.map(tile)}
                 <button className="newTile" onClick={() => build()}>
-                  <Plus />
-                  <b>Have another idea?</b>
+                  <PencilRuler />
+                  <b>Want a custom stand?</b>
                   <span>
                     Design your own <ArrowUpRight size={17} />
                   </span>
                 </button>
               </div>
               <p className="muted">
-                Sample designs shown. Cards and cases not included.
+                Design previews only. Cards and cases not included.
               </p>
             </section>
-            <section className="how" id="custom">
-              <div className="wrap">
-                <h2>
-                  <Streaks />
-                  How it works
-                </h2>
-                <div className="steps">
-                  {[
-                    [
-                      'Pick your theme',
-                      'Choose a stand above or start with a player, team or character of your own.',
-                    ],
-                    [
-                      'Make it yours',
-                      'Specify your holder, front lettering, colors and any artwork you have in mind.',
-                    ],
-                    [
-                      'Share your design',
-                      'Save the details to this device or share them as a starting point for a quote.',
-                    ],
-                  ].map(([title, desc], i) => (
-                    <div key={title}>
-                      <b>0{i + 1}</b>
-                      <h3>{title}</h3>
-                      <p>{desc}</p>
-                    </div>
-                  ))}
-                </div>
-                <button className="btn" onClick={() => build()}>
-                  Design your stand <ArrowRight size={18} />
-                </button>
+          ) : (
+            <>
+              <Hero build={() => build()} />
+              <div className="wrap jumpBar">
+                <span className="jumpLabel">On this page</span>
+                <a href="#stands">Featured stands</a>
+                <a href="#custom">How it works</a>
               </div>
-            </section>
-          </>
-        )}
-        <section className="wrap faq" id={shopping ? 'shop-faq' : 'faq'}>
-          <h2>
-            <Streaks />
-            FAQ
-          </h2>
-          <div>
-            {questions.map(([q, a]) => (
-              <details key={q}>
-                <summary>
-                  {q}
-                  <Plus size={20} />
-                </summary>
-                <p>{a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+              <section className="wrap catalog" id="stands">
+                <div className="sectionHead">
+                  <h2>
+                    <Streaks />
+                    Featured stands
+                  </h2>
+                  <div
+                    className="filters"
+                    role="group"
+                    aria-label="Filter stands"
+                  >
+                    {filters.map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => setFilter(f)}
+                        aria-pressed={f === filter}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid" data-filter={filter}>
+                  {stands
+                    .filter((s) => filter === 'All stands' || s.type === filter)
+                    .map(tile)}
+                  <button className="newTile" onClick={() => build()}>
+                    <Plus />
+                    <b>Have another idea?</b>
+                    <span>
+                      Design your own <ArrowUpRight size={17} />
+                    </span>
+                  </button>
+                </div>
+                <p className="muted">
+                  Sample designs shown. Cards and cases not included.
+                </p>
+              </section>
+              <section className="how" id="custom">
+                <div className="wrap">
+                  <h2>
+                    <Streaks />
+                    How it works
+                  </h2>
+                  <div className="steps">
+                    {[
+                      [
+                        'Pick your theme',
+                        'Choose a stand above or start with a player, team or character of your own.',
+                      ],
+                      [
+                        'Make it yours',
+                        'Specify your holder, front lettering, colors and any artwork you have in mind.',
+                      ],
+                      [
+                        'Share your design',
+                        'Save the details to this device or share them as a starting point for a quote.',
+                      ],
+                    ].map(([title, desc], i) => (
+                      <div key={title}>
+                        <b>0{i + 1}</b>
+                        <h3>{title}</h3>
+                        <p>{desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <button className="btn" onClick={() => build()}>
+                    Design your stand <ArrowRight size={18} />
+                  </button>
+                </div>
+              </section>
+            </>
+          )}
+          <section
+            className="wrap faq"
+            id={view.key === 'shop' ? 'shop-faq' : 'faq'}
+          >
+            <h2>
+              <Streaks />
+              FAQ
+            </h2>
+            <div>
+              {questions.map(([q, a]) => (
+                <details key={q}>
+                  <summary>
+                    {q}
+                    <Plus size={20} />
+                  </summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
       </main>
       <footer>
         <div className="wrap">
