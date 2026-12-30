@@ -95,11 +95,33 @@ class Camera:
 # ---------------------------------------------------------------- raster
 
 
-def rasterize(cam, verts, faces, normals, width, height, material, lights, zbuf=None, colorbuf=None, face_colors=None):
-    """Z-buffered scanline fill with per-pixel Phong shading."""
+def rasterize(
+    cam,
+    verts,
+    faces,
+    normals,
+    width,
+    height,
+    material,
+    lights,
+    zbuf=None,
+    colorbuf=None,
+    face_colors=None,
+    worldbuf=None,
+    normalbuf=None,
+):
+    """Z-buffered scanline fill with per-pixel Phong shading.
+
+    When `worldbuf` / `normalbuf` are supplied they are filled with the
+    world-space position and normal of the winning fragment.  The print
+    finish (layer lines, grain, ambient occlusion) is a screen-space effect
+    that needs both.
+    """
     if zbuf is None:
         zbuf = np.zeros((height, width), dtype=np.float64)
         colorbuf = np.zeros((height, width, 3), dtype=np.float64)
+    if worldbuf is None and normalbuf is None:
+        pass
     x, y, iw = cam.project(verts)
     vn = normals.reshape(-1, 3)
 
@@ -148,6 +170,12 @@ def rasterize(cam, verts, faces, normals, width, height, material, lights, zbuf=
         ) / denom[..., None]
         nrm /= np.maximum(np.linalg.norm(nrm, axis=2, keepdims=True), 1e-12)
 
+        pos = (
+            w0[..., None] * verts[f[0]] * iw0
+            + w1[..., None] * verts[f[1]] * iw1
+            + w2[..., None] * verts[f[2]] * iw2
+        ) / denom[..., None]
+
         view_dir = np.asarray(cam.eye) - verts[f].mean(axis=0)
         view_dir /= np.linalg.norm(view_dir)
         view_dir = np.broadcast_to(view_dir, nrm.shape)
@@ -170,6 +198,16 @@ def rasterize(cam, verts, faces, normals, width, height, material, lights, zbuf=
             )
             shaded += diffuse * base + spec
 
+        # Rectangular softboxes: reflect the view ray off the surface and
+        # see whether it lands on the light.  This is what gives printed
+        # plastic its big soft studio streak instead of a point glint.
+        for box in material.get("softboxes", ()):
+            shaded += (
+                softbox_specular(box, nrm, pos, view_dir, base)
+                * material["spec"]
+                * material.get("softbox_strength", 0.9)
+            )
+
         # hemisphere ambient + rim
         sky = np.asarray(material.get("sky", [0.30, 0.33, 0.40]))
         ground = np.asarray(material.get("ground", [0.10, 0.10, 0.12]))
@@ -185,7 +223,53 @@ def rasterize(cam, verts, faces, normals, width, height, material, lights, zbuf=
         target = colorbuf[ymin : ymax + 1, xmin : xmax + 1]
         target[ok] = np.clip(shaded[ok], 0, 1)
         sub[ok] = invz[ok]
+        if worldbuf is not None:
+            wtarget = worldbuf[ymin : ymax + 1, xmin : xmax + 1]
+            wtarget[ok] = pos[ok]
+        if normalbuf is not None:
+            ntarget = normalbuf[ymin : ymax + 1, xmin : xmax + 1]
+            ntarget[ok] = nrm[ok]
     return zbuf, colorbuf
+
+
+def softbox_specular(box, normal, position, view_dir, base):
+    """Reflection of a rectangular area light, per pixel.
+
+    `box` is (centre, normal, half_width, half_height, colour, softness).
+    The view ray is reflected about the surface normal and intersected with
+    the plane of the light; the hit is then tested against the rectangle.
+    """
+    centre = np.asarray(box["centre"], dtype=np.float64)
+    lnorm = np.asarray(box["normal"], dtype=np.float64)
+    lnorm /= np.linalg.norm(lnorm)
+    hu, hv = box["half_size"]
+    soft = box.get("softness", 0.25)
+
+    # Reflect the incident direction (surface -> eye) about the normal.
+    refl = 2.0 * np.sum(normal * view_dir, axis=2, keepdims=True) * normal - view_dir
+
+    denom = np.sum(refl * lnorm, axis=2, keepdims=True)
+    safe = np.where(np.abs(denom) < 1e-6, 1e-6, denom)
+    t = np.sum((centre - position) * lnorm, axis=2, keepdims=True) / safe
+    hit = position + np.where(t > 0, t, 0.0) * refl
+
+    # Light-local axes.
+    up = np.array([0.0, 0.0, 1.0])
+    if abs(float(np.dot(up, lnorm))) > 0.9:
+        up = np.array([0.0, 1.0, 0.0])
+    u = np.cross(up, lnorm)
+    u /= np.linalg.norm(u)
+    v = np.cross(lnorm, u)
+
+    du = np.sum((hit - centre) * u, axis=2) / hu
+    dv = np.sum((hit - centre) * v, axis=2) / hv
+    inside = (np.abs(du) < 1.0) & (np.abs(dv) < 1.0) & (t[..., 0] > 0)
+    # Soft edge so the panel does not end in a hard line.
+    falloff = np.clip((1.0 - np.abs(du)) / soft, 0, 1) * np.clip(
+        (1.0 - np.abs(dv)) / soft, 0, 1
+    )
+    amount = np.where(inside, falloff, 0.0)
+    return amount[..., None] * np.asarray(box["color"], dtype=np.float64)
 
 
 def mask_from_geometry(cam, tris, width, height):
@@ -235,65 +319,21 @@ _BASE_LEFT = -34.92
 _BASE_RIGHT = 104.08
 _BASE_TOP = 13.00
 
-
-def _trim_edges(x):
-    """The top and bottom boundary of the trim on the front of the base.
-
-    Both lines are straight on each side of the badge, so the edges are
-    interpolated between the measured corners rather than guessed at.
-    """
-    xl, top_mid, bot_mid = _TRIM_LEFT
-    xr, _, _ = _TRIM_RIGHT
-    span_l = xl - _BASE_LEFT
-    span_r = _BASE_RIGHT - xr
-    left = x <= xl
-    right = x >= xr
-    top = np.where(
-        left,
-        _BASE_TOP + (top_mid - _BASE_TOP) * (x - _BASE_LEFT) / span_l,
-        np.where(right, top_mid + (_BASE_TOP - top_mid) * (x - xr) / span_r, top_mid),
-    )
-    bot = np.where(
-        left,
-        0.0 + bot_mid * (x - _BASE_LEFT) / span_l,
-        np.where(right, bot_mid * (xr - x) / span_r, bot_mid),
-    )
-    return top, bot
+# The stand is printed in a single blue; the silver trim is added later as
+# its own geometry, so every face of the body shares one colour.
+BODY_BLUE = np.array([0.105, 0.215, 0.640])
 
 
 def assign_colors(tris, style="psa"):
     """Per-face base colours for the printed finish.
 
-    The PSA slab stand prints as a matte black cradle on a navy base.  The
-    front of the base carries the trim: a red chevron along the top edge and
-    a white one along the bottom, both tapering away towards the ends of the
-    base, with an embossed white badge in the middle of it.
+    The PSA slab stand prints in a single colour: one blue for the cradle,
+    the base and the badge boss.  The silver trim lines are separate
+    geometry, so the body itself stays one flat colour.
     """
-    cen = tris.mean(axis=1)
-    x, y, z = cen[:, 0], cen[:, 1], cen[:, 2]
-    blue = np.array([0.045, 0.085, 0.290])
-    red = np.array([0.560, 0.055, 0.055])
-    white = np.array([0.780, 0.780, 0.800])
-    black = np.array([0.030, 0.032, 0.038])
-
-    colors = np.tile(black, (len(tris), 1)).astype(np.float64)
+    colors = np.tile(BODY_BLUE, (len(tris), 1)).astype(np.float64)
     if style != "psa":
         return colors
-
-    base = z < 13.01
-    colors[base] = blue
-
-    # The badge sits in a shallow chamfered recess in the front of the base,
-    # with the raised plate itself proud of it.
-    colors[base & (y < -22.6)] = white
-
-    # The front plate of the base, split by the two trim boundaries.  The
-    # badge chamfer sits in front of this plate, so keep the band narrow
-    # enough to miss it.
-    front = base & (y > -22.5) & (y < -21.9)
-    top, bot = _trim_edges(x)
-    colors[front & (z >= top)] = red
-    colors[front & (z <= bot)] = white
     return colors
 
 

@@ -15,7 +15,7 @@ The Classic Stand uses the seller’s `EXPORT DESIGNS HERE.stl` geometry with si
 
 The Minimalist Stand uses the seller’s `TopLoaderStand.stl` geometry with a simulated frost-white filament finish. Both square studio renders include the tabletop and contact shadows. `minimal.webp` (850 × 850) shows the stand with an illustrative clear top loader and sample card; `minimal-detail.webp` (1100 × 1100) shows the stand alone. Keep the printable STL outside the public site.
 
-The PSA Slab Stand uses the seller’s `EXPORT DESIGNS HERE (1).stl` geometry: a matte black cradle on a navy base, with a red rail above a white rail across the front of the base — both tapering away to nothing at the ends, so they read as a pair of chevrons — and an embossed `PSA` badge in the middle of them. The backrest leans back and its pocket is 82.5 × 136.47 mm — exactly a PSA slab in the stand’s own plane — so `psa.webp` (transparent 850 × 1013) shows a slab seated in that pocket: a dark card holder inside a polished acrylic rim, with the printed label across the top. The model stays private.
+The PSA Slab Stand uses the seller’s `EXPORT DESIGNS HERE (1).stl` geometry, printed in a single blue, with fine silver trim lines laid into the face: one around the outside of the cradle, one around the lip of the pocket the slab drops into, and one around the front panel of the base. The trim is real geometry rather than a painted colour, so it catches the studio light the way the body does and drops its own edge shadow into it, and the `PSA` badge on the front of the base is a silver foil decal over the embossed boss in the mesh. The backrest leans back and its pocket is 82.5 × 136.47 mm — exactly a PSA slab in the stand’s own plane — so `psa.webp` (transparent 850 × 1013) shows a slab seated in that pocket: a dark card holder inside a polished acrylic rim, with the printed label across the top. The model stays private.
 
 ## Rebuilding the PSA render
 
@@ -23,7 +23,9 @@ The slab artwork is generated, not photographed:
 
 - `assets/art/collector-series.png` is the graded card, rectified out of the earlier hand-drawn mockup. `scripts/extract_card_art.py` produced it; that mockup is the only source, so the committed file is now the master.
 - `scripts/slab_art.py` draws the slab around it — the polished acrylic rim, the dark holder, the printed label, the glass sheen — at 10 px/mm.
-- `scripts/render_psa.py` rasterises the STL and maps the slab onto the pocket. The trim on the base front is coloured from the two boundary lines in the seller’s own mesh, so the red and white rails follow the real geometry rather than being painted on.
+- `scripts/trim.py` builds the silver bands. Each band is a chamfered ridge laid between two rectangles measured off the seller’s own mesh, so the trim follows the real edges of the part instead of floating on top of them.
+- `scripts/print_finish.py` adds the finish of a real FDM print: layer lines that follow the print layers in world Z, matte plastic grain, and screen-space ambient occlusion in the crevices.
+- `scripts/render_psa.py` rasterises the STL, lays the trim over it, and maps the slab onto the pocket with a depth test so the cradle occludes the slab correctly.
 
 ```
 python3 scripts/render_psa.py --stl /data/showchasr-stl/psa-slab-stand.stl \

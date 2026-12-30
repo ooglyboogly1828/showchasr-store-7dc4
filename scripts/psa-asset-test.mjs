@@ -44,14 +44,14 @@ try {
   const psa = one('#shop .tile img[src*="psa.webp"]')
   assert(psa, 'no psa image in the shop grid')
   console.log('shop tile src:', psa.getAttribute('src'))
-  assert.match(psa.getAttribute('src'), /stands\/psa\.webp\?v=psa-slab-2$/)
+  assert.match(psa.getAttribute('src'), /stands\/psa\.webp\?v=psa-blue-silver$/)
 
   window.location.hash = '#stands/psa'
   await wait(120)
   const dialogImg = one('dialog img[src*="psa.webp"]')
   assert(dialogImg, 'no psa image in the product dialog')
   console.log('dialog src:   ', dialogImg.getAttribute('src'))
-  assert.match(dialogImg.getAttribute('src'), /stands\/psa\.webp\?v=psa-slab-2$/)
+  assert.match(dialogImg.getAttribute('src'), /stands\/psa\.webp\?v=psa-blue-silver$/)
   assert.equal(one('dialog h2').textContent, 'PSA Slab Stand')
   console.log('ok: psa asset wired with a fresh cache buster in both the grid and the dialog')
 } finally {

@@ -128,9 +128,9 @@ const products = [
     name: 'PSA Slab Stand',
     type: 'Graded cards',
     color: '#3864cb',
-    palette: 'Navy, red and white',
+    palette: 'Blue with silver trim',
     description:
-      'A blue base with red and white trim that picks up the colors of a PSA label. Designed for slab displays.',
+      'A single blue cradle with fine silver trim tracing the frame, the pocket and the base. Designed for slab displays.',
   },
   {
     id: 'pokeball',
@@ -331,7 +331,7 @@ function Render({ item, detail = false }: { item: Stand; detail?: boolean }) {
   // Bump a product's version string when its artwork changes.
   const version = !standOnly
     ? item.id === 'psa'
-      ? '?v=psa-slab-2'
+      ? '?v=psa-blue-silver'
       : studio
         ? '?v=psa-slab'
         : ''
