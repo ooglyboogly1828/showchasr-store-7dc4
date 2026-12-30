@@ -89,27 +89,32 @@ def warp_to_quad(image, cam, corners, canvas_size):
     return warped, mask
 
 
-def shade_slab(texture, strength=0.85):
-    """Light the slab the way it sits inside an 8 mm recess."""
+def shade_slab(texture, strength=0.97):
+    """Light the slab the way it sits inside an 8 mm recess.
+
+    The pocket only clips the outer millimetre of the slab, so the shadow
+    has to stay gentle: anything heavier turns the white label to grey and
+    flattens the card art.
+    """
     width, height = texture.size
     yy = np.linspace(0.0, 1.0, height)[:, None]
     xx = np.linspace(0.0, 1.0, width)[None, :]
 
     # The top and right walls of the pocket shadow the slab.
-    from_top = np.clip((0.22 - yy) / 0.22, 0, 1) ** 1.4
-    from_right = np.clip((xx - 0.80) / 0.20, 0, 1) ** 1.4
-    light = strength * (1.0 - 0.20 * from_top) * (1.0 - 0.16 * from_right)
+    from_top = np.clip((0.10 - yy) / 0.10, 0, 1) ** 1.3
+    from_right = np.clip((xx - 0.88) / 0.12, 0, 1) ** 1.3
+    light = strength * (1.0 - 0.13 * from_top) * (1.0 - 0.10 * from_right)
 
     # Soft occlusion in the corners of the pocket.
     edge = np.zeros_like(yy * 0 + xx * 0 + 1.0)
     for ramp in (
-        np.clip(yy / 0.05, 0, 1),
-        np.clip((1 - yy) / 0.05, 0, 1),
-        np.clip(xx / 0.05, 0, 1),
-        np.clip((1 - xx) / 0.05, 0, 1),
+        np.clip(yy / 0.035, 0, 1),
+        np.clip((1 - yy) / 0.035, 0, 1),
+        np.clip(xx / 0.035, 0, 1),
+        np.clip((1 - xx) / 0.035, 0, 1),
     ):
         edge = np.maximum(edge, ramp)
-    light *= 1.0 - 0.42 * edge
+    light *= 1.0 - 0.26 * edge
 
     arr = np.asarray(texture, dtype=np.float64)
     arr[..., :3] *= light[..., None]
@@ -213,7 +218,9 @@ def main():
     # --- the slab, seated in the recess ------------------------------------
     texture = shade_slab(slab_art.build(args.card))
     recessed = [tuple(np.asarray(c) + 0.5 * -PANEL_NORMAL) for c in RECESS_CORNERS]
-    slab, mask = warp_to_quad(texture, cam, inset(recessed, 0.55), (W, H))
+    # A hair of clearance all round, so the slab reads as a separate object
+    # sitting in the cradle rather than a picture printed on it.
+    slab, mask = warp_to_quad(texture, cam, inset(recessed, 1.1), (W, H))
     # The clear body of the slab lets the pocket show through it.
     mask = ImageChops.multiply(mask, slab.getchannel("A"))
     img.paste(slab.convert("RGB"), (0, 0), mask)

@@ -15,18 +15,19 @@ The Classic Stand uses the seller’s `EXPORT DESIGNS HERE.stl` geometry with si
 
 The Minimalist Stand uses the seller’s `TopLoaderStand.stl` geometry with a simulated frost-white filament finish. Both square studio renders include the tabletop and contact shadows. `minimal.webp` (850 × 850) shows the stand with an illustrative clear top loader and sample card; `minimal-detail.webp` (1100 × 1100) shows the stand alone. Keep the printable STL outside the public site.
 
-The PSA Slab Stand uses the seller’s `EXPORT DESIGNS HERE (1).stl` geometry: a matte black cradle on a navy base, with a red-over-white chevron across the front and an embossed `PSA` badge in the middle of it. The backrest leans back and its pocket is 82.5 × 136.47 mm — exactly a PSA slab in the stand’s own plane — so `psa.webp` (transparent 850 × 1013) shows a slab seated in that pocket, lit as if it were sitting 8 mm inside the frame. The model stays private.
+The PSA Slab Stand uses the seller’s `EXPORT DESIGNS HERE (1).stl` geometry: a matte black cradle on a navy base, with a red rail above a white rail across the front of the base — both tapering away to nothing at the ends, so they read as a pair of chevrons — and an embossed `PSA` badge in the middle of them. The backrest leans back and its pocket is 82.5 × 136.47 mm — exactly a PSA slab in the stand’s own plane — so `psa.webp` (transparent 850 × 1013) shows a slab seated in that pocket: a dark card holder inside a polished acrylic rim, with the printed label across the top. The model stays private.
 
 ## Rebuilding the PSA render
 
 The slab artwork is generated, not photographed:
 
 - `assets/art/collector-series.png` is the graded card, rectified out of the earlier hand-drawn mockup. `scripts/extract_card_art.py` produced it; that mockup is the only source, so the committed file is now the master.
-- `scripts/slab_art.py` draws the slab around it — clear acrylic, the printed label, the glass sheen — at 10 px/mm.
-- `scripts/render_psa.py` rasterises the STL and maps the slab onto the pocket.
+- `scripts/slab_art.py` draws the slab around it — the polished acrylic rim, the dark holder, the printed label, the glass sheen — at 10 px/mm.
+- `scripts/render_psa.py` rasterises the STL and maps the slab onto the pocket. The trim on the base front is coloured from the two boundary lines in the seller’s own mesh, so the red and white rails follow the real geometry rather than being painted on.
 
 ```
-python3 scripts/render_psa.py --stl /path/to/stand.stl --out public/stands/psa.webp --az -104 --el 10
+python3 scripts/render_psa.py --stl /data/showchasr-stl/psa-slab-stand.stl \
+    --out public/stands/psa.webp --az -108 --el 10 --fit 0.84
 ```
 
 The label is set in Anton and the card face in the Showchasr wordmark; both fonts live in `assets/fonts/` so the render is reproducible without a network fetch.

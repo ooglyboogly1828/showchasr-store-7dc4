@@ -225,18 +225,54 @@ def mask_from_geometry(cam, tris, width, height):
 # ---------------------------------------------------------------- scene
 
 
+# The trim on the front of the base is two tapering wedges: a red one hugging
+# the top edge and a white one hugging the bottom edge.  Both pinch to nothing
+# at the ends of the base, so the trim reads as a pair of chevrons.  These are
+# the corners of the two boundary lines, read straight off the seller's mesh.
+_TRIM_LEFT = (30.08, 9.61, 1.70)  # x where the badge gap starts, top, bottom
+_TRIM_RIGHT = (43.08, 9.61, 1.70)  # x where the badge gap ends
+_BASE_LEFT = -34.92
+_BASE_RIGHT = 104.08
+_BASE_TOP = 13.00
+
+
+def _trim_edges(x):
+    """The top and bottom boundary of the trim on the front of the base.
+
+    Both lines are straight on each side of the badge, so the edges are
+    interpolated between the measured corners rather than guessed at.
+    """
+    xl, top_mid, bot_mid = _TRIM_LEFT
+    xr, _, _ = _TRIM_RIGHT
+    span_l = xl - _BASE_LEFT
+    span_r = _BASE_RIGHT - xr
+    left = x <= xl
+    right = x >= xr
+    top = np.where(
+        left,
+        _BASE_TOP + (top_mid - _BASE_TOP) * (x - _BASE_LEFT) / span_l,
+        np.where(right, top_mid + (_BASE_TOP - top_mid) * (x - xr) / span_r, top_mid),
+    )
+    bot = np.where(
+        left,
+        0.0 + bot_mid * (x - _BASE_LEFT) / span_l,
+        np.where(right, bot_mid * (xr - x) / span_r, bot_mid),
+    )
+    return top, bot
+
+
 def assign_colors(tris, style="psa"):
     """Per-face base colours for the printed finish.
 
     The PSA slab stand prints as a matte black cradle on a navy base.  The
-    front of the base carries a chevron: a white band over a red one, both
-    tapering away towards the ends, with an embossed white badge in the
-    middle of it.
+    front of the base carries the trim: a red chevron along the top edge and
+    a white one along the bottom, both tapering away towards the ends of the
+    base, with an embossed white badge in the middle of it.
     """
     cen = tris.mean(axis=1)
     x, y, z = cen[:, 0], cen[:, 1], cen[:, 2]
-    blue = np.array([0.055, 0.105, 0.330])
-    red = np.array([0.520, 0.045, 0.055])
+    blue = np.array([0.045, 0.085, 0.290])
+    red = np.array([0.560, 0.055, 0.055])
     white = np.array([0.780, 0.780, 0.800])
     black = np.array([0.030, 0.032, 0.038])
 
@@ -247,22 +283,17 @@ def assign_colors(tris, style="psa"):
     base = z < 13.01
     colors[base] = blue
 
-    # The embossed badge sits proud of the front of the base.
-    colors[base & (y < -23.5)] = white
+    # The badge sits in a shallow chamfered recess in the front of the base,
+    # with the raised plate itself proud of it.
+    colors[base & (y < -22.6)] = white
 
-    # The chevron runs across the front of the base.  Both edges run from
-    # nothing at the ends up to their full height in the middle.
-    front = base & (y < -20.0) & (y > -23.5)
-    t = np.where(
-        x <= 30.08,
-        (x + 34.92) / 65.0,
-        np.where(x >= 43.08, (104.08 - x) / 61.0, 1.0),
-    )
-    t = np.clip(t, 0.0, 1.0)
-    white_edge = 9.61 * t
-    red_edge = 1.70 * t
-    colors[front & (z >= white_edge)] = white
-    colors[front & (z < white_edge) & (z >= red_edge)] = red
+    # The front plate of the base, split by the two trim boundaries.  The
+    # badge chamfer sits in front of this plate, so keep the band narrow
+    # enough to miss it.
+    front = base & (y > -22.5) & (y < -21.9)
+    top, bot = _trim_edges(x)
+    colors[front & (z >= top)] = red
+    colors[front & (z <= bot)] = white
     return colors
 
 

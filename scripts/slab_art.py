@@ -6,7 +6,7 @@ the recess of the printed stand: the recess in the seller's geometry is
 82.5 x 136.47 mm, which is exactly a PSA slab in the stand's own plane.
 
 Layers, bottom to top:
-  * clear acrylic body with a soft vertical gradient
+  * the dark card holder, with a polished acrylic rim around it
   * the graded card, dropped into its cavity with a contact shadow
   * the label panel, raised with a red border
   * a broad glass sheen across the upper left of the slab
@@ -32,13 +32,17 @@ SLAB_W = 82.5
 SLAB_H = 136.47
 
 # Layout, measured up from the bottom of the slab.
-CARD_W = 70.0
-CARD_BOTTOM = 7.0
+RIM = 4.0  # polished acrylic edge around the card holder
+CARD_W = 70.5
+CARD_BOTTOM = 7.6
 LABEL_BOTTOM = 108.0
 LABEL_INSET = 1.4
 
-# The acrylic body is clear, so the pocket behind the slab shows through it.
-BODY_ALPHA = 118
+# The card holder is dark; the acrylic rim around it is what catches light.
+HOLDER_TOP = (62, 68, 79)
+HOLDER_BOTTOM = (34, 38, 46)
+ACRYLIC = (196, 208, 218)
+ACRYLIC_EDGE = (240, 247, 251)
 
 INK = (33, 19, 41)
 RED = (214, 45, 40)
@@ -77,59 +81,81 @@ def draw_label(width, height):
     border = max(2, mm(0.9))
     draw.rectangle([0, 0, width - 1, height - 1], outline=RED, width=border)
 
-    pad = border + mm(1.6)
-    anton = load_font(FONT_ANTON, mm(7.4))
-    barlow = load_font(FONT_BARLOW, mm(3.5))
+    pad = border + mm(1.7)
+    inner = width - 2 * pad
 
-    draw.text((pad, mm(1.2)), "SHOWCHASR", font=anton, fill=INK)
-    draw.text((pad, mm(9.6)), "COLLECTOR SERIES", font=barlow, fill=INK)
-
-    # Grade, right aligned.
+    # Grade, right aligned.  Reserve its width before setting the title so
+    # the two never collide.
     grade_font = load_font(FONT_ANTON, mm(11.0))
-    sample_font = load_font(FONT_ANTON, mm(5.4))
-    draw.text((width - pad, mm(1.0)), "SAMPLE", font=sample_font, fill=INK, anchor="ra")
-    draw.text((width - pad, mm(7.0)), "10", font=grade_font, fill=INK, anchor="ra")
+    sample_font = load_font(FONT_ANTON, mm(4.8))
+    grade_w = draw.textlength("10", font=grade_font)
+    sample_w = draw.textlength("SAMPLE", font=sample_font)
+    right_w = max(grade_w, sample_w)
 
-    code = barcode(mm(48.0), mm(4.6))
-    label.paste(Image.merge("RGB", (code, code, code)), (pad, height - mm(6.2)))
+    title_font = load_font(FONT_ANTON, mm(6.6))
+    title_w = draw.textlength("SHOWCHASR", font=title_font)
+    sub_font = load_font(FONT_BARLOW, mm(3.4))
+    sub_w = draw.textlength("COLLECTOR SERIES", font=sub_font)
+
+    # The title shrinks to fit rather than running under the grade.
+    title_size = mm(6.6)
+    while title_w > inner - right_w - mm(2.0) and title_size > mm(4.0):
+        title_size -= 1
+        title_font = load_font(FONT_ANTON, title_size)
+        title_w = draw.textlength("SHOWCHASR", font=title_font)
+
+    draw.text((pad, mm(1.6)), "SHOWCHASR", font=title_font, fill=INK)
+    draw.text((pad, mm(9.0)), "COLLECTOR SERIES", font=sub_font, fill=INK)
+
+    draw.text((width - pad, mm(1.4)), "SAMPLE", font=sample_font, fill=INK, anchor="ra")
+    draw.text((width - pad, mm(6.6)), "10", font=grade_font, fill=INK, anchor="ra")
+
+    code = barcode(mm(46.0), mm(4.4))
+    label.paste(Image.merge("RGB", (code, code, code)), (pad, height - mm(6.4)))
     return label
 
 
 def acrylic_body(width, height):
-    """The clear slab body, with a vertical gradient and a bright rim."""
+    """The slab: a polished acrylic rim around a dark card holder."""
+    # The holder behind the card, shaded from top to bottom.
     yy = np.linspace(0.0, 1.0, height)[:, None]
-    top = np.array([238, 243, 246], dtype=np.float64)
-    bottom = np.array([198, 209, 216], dtype=np.float64)
+    top = np.array(HOLDER_TOP, dtype=np.float64)
+    bottom = np.array(HOLDER_BOTTOM, dtype=np.float64)
     grad = top[None, None, :] * (1 - yy[..., None]) + bottom[None, None, :] * yy[..., None]
-    body = Image.fromarray(grad.astype(np.uint8), "RGB")
 
     # Slight horizontal falloff so the slab reads as a curved surface.
     xx = np.linspace(0.0, 1.0, width)[None, :]
-    side = 1.0 - 0.10 * (np.abs(xx - 0.5) * 2.0) ** 2
-    body = Image.fromarray(
-        (np.asarray(body, dtype=np.float64) * side[..., None]).clip(0, 255).astype(np.uint8),
-        "RGB",
-    )
+    side = 1.0 - 0.16 * (np.abs(xx - 0.5) * 2.0) ** 2
+    body = np.asarray(grad, dtype=np.float64) * side[..., None]
 
-    # The body is clear acrylic; only the polished edge is fully opaque.
-    alpha = Image.new("L", (width, height), BODY_ALPHA)
-    draw = ImageDraw.Draw(alpha)
-    rim = max(2, mm(0.7))
-    draw.rectangle([0, 0, width - 1, height - 1], outline=255, width=rim)
+    out = Image.fromarray(np.clip(body, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
 
-    out = body.convert("RGBA")
-    out.putalpha(alpha)
-    draw_out = ImageDraw.Draw(out)
-    draw_out.rectangle([0, 0, width - 1, height - 1], outline=(250, 252, 253), width=rim)
-    draw_out.rectangle(
-        [rim // 2, rim // 2, width - 1 - rim // 2, height - 1 - rim // 2],
-        outline=(176, 188, 196),
-        width=max(1, rim // 2),
+    # The polished acrylic rim: a bright band around the outside of the slab,
+    # brighter along the top where the key light lands.
+    rim = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(rim)
+    inset = mm(RIM)
+    draw.rounded_rectangle(
+        [inset, inset, width - 1 - inset, height - 1 - inset],
+        radius=mm(1.2),
+        outline=ACRYLIC + (235,),
+        width=inset,
     )
+    rim = rim.filter(ImageFilter.GaussianBlur(mm(0.35)))
+
+    # The outer edge of the slab, a hard bright specular line.
+    edge = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    ImageDraw.Draw(edge).rounded_rectangle(
+        [0, 0, width - 1, height - 1], radius=mm(1.6), outline=ACRYLIC_EDGE + (210,), width=max(2, mm(0.45))
+    )
+    edge = edge.filter(ImageFilter.GaussianBlur(mm(0.12)))
+
+    out = Image.alpha_composite(out, rim)
+    out = Image.alpha_composite(out, edge)
     return out
 
 
-def sheen(size, strength=0.30):
+def sheen(size, strength=0.26):
     """A broad diagonal reflection across the acrylic."""
     width, height = size
     yy = np.linspace(0.0, 1.0, height)[:, None]
@@ -150,16 +176,16 @@ def build(card_path):
     # --- cavity behind the card -------------------------------------------
     cavity = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(cavity)
-    card_x0 = mm((SLAB_W - CARD_W) / 2)
-    card_x1 = mm((SLAB_W + CARD_W) / 2)
+    card_x0 = mm(RIM + (SLAB_W - 2 * RIM - CARD_W) / 2)
+    card_x1 = card_x0 + mm(CARD_W)
     card_y1 = height - mm(CARD_BOTTOM)
     card_h = int(round(card_x1 - card_x0) * 1050 / 820)
     card_y0 = card_y1 - card_h
     draw.rectangle(
-        [card_x0 - mm(0.6), card_y0 - mm(0.6), card_x1 + mm(0.6), card_y1 + mm(0.6)],
-        fill=(150, 162, 170, 120),
+        [card_x0 - mm(0.7), card_y0 - mm(0.7), card_x1 + mm(0.7), card_y1 + mm(0.7)],
+        fill=(126, 140, 152, 130),
     )
-    slab = Image.alpha_composite(slab, cavity.filter(ImageFilter.GaussianBlur(mm(0.8))))
+    slab = Image.alpha_composite(slab, cavity.filter(ImageFilter.GaussianBlur(mm(0.9))))
 
     # --- the graded card ---------------------------------------------------
     card = Image.open(card_path).convert("RGB")
@@ -167,10 +193,10 @@ def build(card_path):
     shadow = Image.new("RGBA", slab.size, (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rectangle(
         [card_x0 + mm(0.5), card_y0 + mm(0.5), card_x1 + mm(0.5), card_y1 + mm(0.5)],
-        fill=(20, 24, 30, 150),
+        fill=(12, 15, 20, 165),
     )
     slab = Image.alpha_composite(
-        slab, shadow.filter(ImageFilter.GaussianBlur(mm(0.9)))
+        slab, shadow.filter(ImageFilter.GaussianBlur(mm(1.0)))
     )
     slab.paste(card, (card_x0, card_y0))
 
@@ -182,9 +208,9 @@ def build(card_path):
     lshadow = Image.new("RGBA", slab.size, (0, 0, 0, 0))
     ImageDraw.Draw(lshadow).rectangle(
         [lx + mm(0.4), ly + mm(0.4), lx + label_w + mm(0.4), ly + label_h + mm(0.4)],
-        fill=(24, 28, 34, 130),
+        fill=(14, 17, 22, 150),
     )
-    slab = Image.alpha_composite(slab, lshadow.filter(ImageFilter.GaussianBlur(mm(0.7))))
+    slab = Image.alpha_composite(slab, lshadow.filter(ImageFilter.GaussianBlur(mm(0.8))))
     slab.paste(label, (lx, ly))
 
     # --- glass -------------------------------------------------------------
