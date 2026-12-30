@@ -319,9 +319,9 @@ _BASE_LEFT = -34.92
 _BASE_RIGHT = 104.08
 _BASE_TOP = 13.00
 
-# The stand is printed in a single blue; the silver trim is added later as
-# its own geometry, so every face of the body shares one colour.
-BODY_BLUE = np.array([0.105, 0.215, 0.640])
+# The stand is printed in a single deep blue; the silver trim is added later
+# as its own geometry, so every face of the body shares one colour.
+BODY_BLUE = np.array([0.048, 0.105, 0.360])
 
 
 def assign_colors(tris, style="psa"):

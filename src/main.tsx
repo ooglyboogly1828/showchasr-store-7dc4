@@ -127,10 +127,10 @@ const products = [
     id: 'psa',
     name: 'PSA Slab Stand',
     type: 'Graded cards',
-    color: '#3864cb',
-    palette: 'Blue with silver trim',
+    color: '#2b3f8f',
+    palette: 'Deep blue with silver trim',
     description:
-      'A single blue cradle with fine silver trim tracing the frame, the pocket and the base. Designed for slab displays.',
+      'A single deep-blue cradle with fine silver trim tracing the frame, the pocket and the base. Designed for slab displays.',
   },
   {
     id: 'pokeball',
@@ -331,7 +331,7 @@ function Render({ item, detail = false }: { item: Stand; detail?: boolean }) {
   // Bump a product's version string when its artwork changes.
   const version = !standOnly
     ? item.id === 'psa'
-      ? '?v=psa-blue-silver'
+      ? '?v=psa-deep-blue'
       : studio
         ? '?v=psa-slab'
         : ''
@@ -340,7 +340,14 @@ function Render({ item, detail = false }: { item: Stand; detail?: boolean }) {
   return (
     <div
       className={studio ? 'render studio' : 'render'}
-      style={{ '--color': item.color } as CSSProperties}
+      // The deep-blue stand needs a brighter halo behind it than the default
+      // gives, or it sinks into the tile.
+      style={
+        {
+          '--color': item.color,
+          '--halo': item.id === 'psa' ? '52%' : '36%',
+        } as CSSProperties
+      }
     >
       <img
         src={`./stands/${item.id}${standOnly ? '-detail' : ''}.webp${version}`}

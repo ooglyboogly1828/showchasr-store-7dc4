@@ -335,7 +335,7 @@ def main():
     ]
 
     material = {
-        "base": [0.075, 0.165, 0.560],
+        "base": [0.048, 0.105, 0.360],
         "spec": 0.13,
         "shininess": 26.0,
         "ambient": 1.0,

@@ -47,6 +47,17 @@ ACRYLIC_EDGE = (240, 247, 251)
 INK = (33, 19, 41)
 RED = (214, 45, 40)
 
+# The card art was recovered from the old mockup, so it still carries that
+# mockup's shading and reads a good deal darker than a sample card sitting
+# in a slab under studio light.  These settings lift it back up.  The floor
+# raises the crushed shadows off black and the low gamma opens the midtones
+# without flattening them; the saturation is pushed back afterwards so the
+# lift does not turn the art grey.
+CARD_GAMMA = 1.15
+CARD_BLACK = 0.03
+CARD_FLOOR = 0.10
+CARD_SATURATION = 1.30
+
 FONT_ANTON = os.path.join(ROOT, "assets", "fonts", "anton-400.ttf")
 FONT_BARLOW = os.path.join(ROOT, "assets", "fonts", "barlow-condensed-600.ttf")
 
@@ -155,6 +166,22 @@ def acrylic_body(width, height):
     return out
 
 
+def lift_card(
+    image,
+    gamma=CARD_GAMMA,
+    black=CARD_BLACK,
+    floor=CARD_FLOOR,
+    saturation=CARD_SATURATION,
+):
+    """Brighten the graded card art without blowing out the highlights."""
+    arr = np.asarray(image.convert("RGB"), dtype=np.float64) / 255.0
+    arr = np.clip((arr - black) / (1.0 - black), 0.0, 1.0)
+    arr = floor + (1.0 - floor) * arr ** (1.0 / gamma)
+    luma = arr @ np.array([0.2126, 0.7152, 0.0722])
+    arr = luma[..., None] + (arr - luma[..., None]) * saturation
+    return Image.fromarray(np.clip(arr * 255.0, 0, 255).astype(np.uint8), "RGB")
+
+
 def sheen(size, strength=0.26):
     """A broad diagonal reflection across the acrylic."""
     width, height = size
@@ -188,7 +215,7 @@ def build(card_path):
     slab = Image.alpha_composite(slab, cavity.filter(ImageFilter.GaussianBlur(mm(0.9))))
 
     # --- the graded card ---------------------------------------------------
-    card = Image.open(card_path).convert("RGB")
+    card = lift_card(Image.open(card_path))
     card = card.resize((card_x1 - card_x0, card_h), Image.LANCZOS)
     shadow = Image.new("RGBA", slab.size, (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rectangle(

@@ -515,7 +515,7 @@ h2 .streaks i {
   background:
     radial-gradient(
       ellipse at 50% 70%,
-      color-mix(in srgb, var(--color) 36%, #161517),
+      color-mix(in srgb, var(--color) var(--halo, 36%), #161517),
       transparent 71%
     ),
     linear-gradient(120deg, #232327, #17171b);
