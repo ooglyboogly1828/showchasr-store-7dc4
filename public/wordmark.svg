@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 207 32" fill-rule="evenodd">
+  <style>
+    @media (prefers-color-scheme: light) {
+      svg > g { fill: #211329; }
+      #chasr { fill: #c13425; }
+    }
+  </style>
+  <defs>
+    <path id="s" d="M5 0H19L17 7H7V12H15L19 16V27L14 32H0L2 25H12V20H4L0 16V5Z"/>
+    <path id="h" d="M0 0H7V12H12V0H19V32H12V19H7V32H0Z"/>
+  </defs>
+  <g transform="translate(6) skewX(-10.6)" fill="#fafafa">
+    <use href="#s"/>
+    <use href="#h" x="21.5"/>
+    <path d="M48 0H57L62 5V27L57 32H48L43 27V5ZM50 7V25H55V7Z"/>
+    <path d="M64 0H71L72 20L75.5 4H81.5L85 20L86 0H93L90 32H81.5L78.5 18L75.5 32H67Z"/>
+    <g id="chasr" fill="#ff654e">
+      <path d="M100 0H114L112 7H102V25H114L112 32H100L95 27V5Z"/>
+      <path d="M116 0H123V12H128V0H135V32H128V19H123V32H116Z"/>
+      <path d="M143 0H154L160 32H152.5L151.6 26H145.4L144.5 32H137ZM148.5 7 146.4 20H150.6Z"/>
+      <path d="M166 0H180L178 7H168V12H176L180 16V27L175 32H161L163 25H173V20H165L161 16V5Z"/>
+      <path d="M182.5 0H196L201 5V16L197 20L202 32H194L190 21H189.5V32H182.5ZM189.5 7V14H194V7Z"/>
+    </g>
+  </g>
+</svg>

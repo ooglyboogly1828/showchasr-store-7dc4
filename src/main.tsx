@@ -7,31 +7,47 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Check,
-  ChevronDown,
+  Camera,
   ChevronLeft,
   ChevronRight,
   Copy,
   Heart,
   Mail,
   Menu,
+  Moon,
+  Sun,
   PencilRuler,
   Plus,
   Share2,
   ShoppingBag,
   Minus,
   Trash2,
+  UserRound,
   X,
 } from 'lucide-react'
 import '@fontsource/anton/latin-400.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource-variable/inter/wght.css'
+import {
+  Gallery,
+  PublishForm,
+  holders,
+  isMakeId,
+  photoURL,
+  standLink,
+  useCommunity,
+  type CommunityStand,
+} from './community'
+import { AccountPage, useAccount } from './account'
 import './styles.css'
+import './gallery.css'
+import './account.css'
 
 const teamEmail = 'pullpedestal502@gmail.com'
 function emailLink(subject = 'Question about SHOWCHASR stands', body = '') {
@@ -41,8 +57,6 @@ function emailLink(subject = 'Question about SHOWCHASR stands', body = '') {
     : link
 }
 
-const filters = ['All stands', 'Sports', 'TCG'] as const
-type Filter = (typeof filters)[number]
 const stands = [
   {
     id: 'ghost',
@@ -98,7 +112,7 @@ const products = [
     color: '#d19a28',
     palette: 'Black and gold',
     description:
-      'A stepped black base with a gold edge and the Showchasr wordmark across the front.',
+      'Your card slides into the front rails and leans back against a solid black panel. Fine gold trim lines the edges of the matte black frame and base.',
   },
   {
     id: 'minimal',
@@ -107,7 +121,7 @@ const products = [
     color: '#91b1ce',
     palette: 'Frost white',
     description:
-      'Two slim white supports leave the bottom of your card in view. No front plate or lettering.',
+      'A single frost-white base holds your top loader at a slight angle. The low front lip keeps the card artwork in view.',
   },
   {
     id: 'psa',
@@ -137,16 +151,26 @@ const products = [
       'A purple shell with pink accents and a white M above the center button, inspired by the Master Ball.',
   },
 ]
-const allStands = [...stands, ...products]
+const originals = [...stands, ...products]
 type CustomStand = (typeof stands)[number]
 type Product = (typeof products)[number]
-type Stand = CustomStand | Product
+type Orderable = Product | CommunityStand
+type Stand = CustomStand | Orderable
+// Each photo has extra backdrop on the left. Center the stand pair in the 5:4 frame.
 const slides = [
-  'Kobe 8 and Charizard',
-  'Gengar and Jordan 23',
-  'Jordan 23 and Pikachu',
+  { image: 'hero1.webp', title: 'Gengar and Jordan 23', position: '90% center' },
+  { image: 'hero0.webp', title: 'Kobe 8 and Charizard', position: '91% center' },
+  { image: 'hero2.webp', title: 'Jordan 23 and Pikachu', position: '92% center' },
 ]
 const questions = [
+  [
+    'Can I order a stand another collector posted?',
+    'Yes. In Stands, choose Community, open the photo and add the design to your bag. Email for a quote and we’ll confirm the details, availability and price before you order.',
+  ],
+  [
+    'How do I share a stand I received?',
+    'Choose Post a stand in the Stands gallery. Only the photo and details you submit there are public. Your private design notes stay private. To remove your post, open it in the same browser and select Remove post, or email us with its link.',
+  ],
   [
     'Can I design a stand for a card that isn’t shown?',
     'Yes. Start a custom design and enter your player, team, character or other theme. Choose the colors and lettering you’d like on the front.',
@@ -172,7 +196,8 @@ const blank = {
   notes: '',
 }
 type Draft = typeof blank
-type Panel = 'saved' | 'build' | 'summary' | 'bag' | Stand | null
+type Panel =
+  'post' | 'postDraft' | 'saved' | 'build' | 'summary' | 'bag' | Stand | null
 const quantityLimit = 99
 type Bag = Record<string, number>
 function getLocal(key: string) {
@@ -190,6 +215,40 @@ function store(key: string, value: unknown) {
     return false
   }
 }
+function ThemeButton() {
+  const [light, setLight] = useState(() => document.documentElement.dataset.theme === 'light')
+  const label = light ? 'Switch to dark mode' : 'Switch to light mode'
+
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.theme = light ? 'light' : 'dark'
+    store('theme', root.dataset.theme)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      'content', getComputedStyle(root).getPropertyValue('--bg').trim(),
+    )
+  }, [light])
+
+  function toggleTheme() {
+    const update = () => setLight(current => !current)
+    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      update()
+    } else {
+      // Commit the whole theme, including the wordmark, before the new snapshot.
+      document.startViewTransition(() => flushSync(update))
+    }
+  }
+
+  return (
+    <button
+      className="iconBtn themeButton"
+      aria-label={label}
+      title={label}
+      onClick={toggleTheme}
+    >
+      {light ? <Moon size={21} /> : <Sun size={21} />}
+    </button>
+  )
+}
 function Brand() {
   return (
     <a
@@ -198,13 +257,8 @@ function Brand() {
       aria-label="Showchasr home"
       onClick={() => scrollToId('home')}
     >
-      <svg aria-hidden="true" viewBox="0 0 48 44" fill="currentColor">
-        <path d="M3 12 15 5l-4 7-5 22zM11 10 25 3l-6 8-7 27-4-4zM23 5 47 5l-9 35H14z" />
-        <path fill="#0c0c0e" d="M34 9 21 26h8l-4 11 15-17h-8z" />
-      </svg>
-      <span className="wordmark">
-        SHOW<span>CHASR</span>
-      </span>
+      <img src="./mark.svg?v=signature-s" width="46" height="48" alt="" />
+      <img src="./wordmark.svg?v=flash" width="207" height="32" alt="SHOWCHASR" />
     </a>
   )
 }
@@ -213,15 +267,16 @@ function Streaks() {
     <i className="streaks" aria-hidden="true">
       <i />
       <i />
-      <i />
     </i>
   )
 }
 function Modal({
   close,
+  busy,
   children,
 }: {
   close: () => void
+  busy: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -238,13 +293,21 @@ function Modal({
     <dialog
       ref={ref}
       aria-labelledby="dialog-title"
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        if (!busy) close()
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close()
+        if (!busy && e.target === ref.current) close()
       }}
     >
       <div className="modalBody">
-        <button className="dismiss iconBtn" aria-label="Close" onClick={close}>
+        <button
+          className="dismiss iconBtn"
+          aria-label="Close"
+          disabled={busy}
+          onClick={close}
+        >
           <X />
         </button>
         {children}
@@ -252,23 +315,56 @@ function Modal({
     </dialog>
   )
 }
-function Render({ item }: { item: Stand }) {
+function Render({ item, detail = false }: { item: Stand; detail?: boolean }) {
+  if ('maker' in item)
+    return (
+      <div className="render studio customerPhoto">
+        <img
+          loading="lazy"
+          src={photoURL(item.id, detail)}
+          alt={`${item.name} photographed by ${item.maker}`}
+        />
+      </div>
+    )
+  const studio = item.id === 'minimal' || item.id === 'classic'
+  const standOnly = detail && item.id === 'minimal'
+  // Bump a product's version string when its artwork changes.
+  const version = !standOnly
+    ? item.id === 'psa'
+      ? '?v=psa-slab-2'
+      : studio
+        ? '?v=psa-slab'
+        : ''
+    : ''
+  const size = item.id === 'classic' ? 1200 : standOnly ? 1100 : 850
   return (
-    <div className="render" style={{ '--color': item.color } as CSSProperties}>
+    <div
+      className={studio ? 'render studio' : 'render'}
+      style={{ '--color': item.color } as CSSProperties}
+    >
       <img
-        src={`./stands/${item.id}.webp`}
+        src={`./stands/${item.id}${standOnly ? '-detail' : ''}.webp${version}`}
         loading="lazy"
-        width="850"
-        height="1013"
-        alt={`${item.name} in ${item.palette.toLowerCase()} with a sample card`}
+        width={size}
+        height={studio ? size : 1013}
+        alt={
+          standOnly
+            ? 'Frost-white Minimalist Stand showing the angled top loader slot'
+            : `${item.name} in ${item.palette.toLowerCase()} with a sample card`
+        }
       />
     </div>
   )
 }
+function slideIndex(position: number) {
+  return ((position % slides.length) + slides.length) % slides.length
+}
+
 function Hero({ build }: { build: () => void }) {
-  const [slide, setSlide] = useState(0)
+  const [position, setPosition] = useState(0)
+  const slide = slideIndex(position)
   const start = useRef(0)
-  const change = (n: number) => setSlide((n + slides.length) % slides.length)
+  const move = (steps: number) => setPosition((current) => current + steps)
   return (
     <section className="hero" aria-label="Custom card stand showcase">
       <div className="wrap heroInner">
@@ -280,7 +376,7 @@ function Hero({ build }: { build: () => void }) {
           <h1>
             Your cards.
             <br />
-            <span>Your stage.</span>
+            <span>Your stage</span>
           </h1>
           <p>
             Custom stands for TCG and sports cards, built around your favorite
@@ -288,7 +384,7 @@ function Hero({ build }: { build: () => void }) {
           </p>
           <div className="actions">
             <a className="btn" href="#stands">
-              Explore stands <ArrowDown size={18} />
+              Explore stands <ArrowRight size={18} />
             </a>
             <button className="btn alt" onClick={build}>
               <PencilRuler size={18} />
@@ -301,16 +397,29 @@ function Hero({ build }: { build: () => void }) {
           onTouchStart={(e) => (start.current = e.touches[0].clientX)}
           onTouchEnd={(e) => {
             const diff = start.current - e.changedTouches[0].clientX
-            if (Math.abs(diff) > 55) change(slide + Math.sign(diff))
+            if (Math.abs(diff) > 55) move(Math.sign(diff))
           }}
         >
-          <img
-            key={slide}
-            src={`./hero${slide}.webp`}
-            width="1650"
-            height="1111"
-            alt={`${slides[slide]} custom display stand mockups`}
-          />
+          <div className="showcaseWindow">
+            {/* Key by continuous position so wrapping never reverses the transition. */}
+            {[-2, -1, 0, 1, 2].map((offset) => {
+              const index = slideIndex(position + offset)
+              return (
+                <img
+                  key={position + offset}
+                  src={`./${slides[index].image}`}
+                  width="1650"
+                  height="1111"
+                  draggable={false}
+                  style={{
+                    transform: `translateX(${offset * 100}%)`,
+                    objectPosition: slides[index].position,
+                  }}
+                  alt={offset === 0 ? `${slides[index].title} custom display stand mockups` : ''}
+                />
+              )
+            })}
+          </div>
           <div
             className="slider"
             role="group"
@@ -318,11 +427,10 @@ function Hero({ build }: { build: () => void }) {
             onKeyDown={(e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
               e.preventDefault()
-              const next =
-                (slide + (e.key === 'ArrowLeft' ? -1 : 1) + slides.length) %
-                slides.length
-              setSlide(next)
+              const step = e.key === 'ArrowLeft' ? -1 : 1
+              move(step)
               if ((e.target as HTMLElement).closest('.pages')) {
+                const next = slideIndex(slide + step)
                 e.currentTarget
                   .querySelectorAll<HTMLButtonElement>('.pages button')
                   [next].focus()
@@ -331,24 +439,24 @@ function Hero({ build }: { build: () => void }) {
           >
             <button
               className="iconBtn"
-              onClick={() => change(slide - 1)}
+              onClick={() => move(-1)}
               aria-label="Previous showcase"
             >
               <ChevronLeft />
             </button>
-            <div className="pages">
-              {slides.map((s, i) => (
+            <div className="pages" style={{ '--slide': slide } as CSSProperties}>
+              {slides.map(({ title }, i) => (
                 <button
-                  key={s}
-                  aria-label={`Show ${s}`}
+                  key={title}
+                  aria-label={`Show ${title}`}
                   aria-pressed={i === slide}
-                  onClick={() => change(i)}
+                  onClick={() => move(i - slide)}
                 />
               ))}
             </div>
             <button
               className="iconBtn"
-              onClick={() => change(slide + 1)}
+              onClick={() => move(1)}
               aria-label="Next showcase"
             >
               <ChevronRight />
@@ -359,24 +467,53 @@ function Hero({ build }: { build: () => void }) {
     </section>
   )
 }
-function isShopPage() {
+const tabs = ['home', 'stands', 'shop'] as const
+type TabKey = (typeof tabs)[number] | 'sign-in'
+function currentTab(): TabKey {
+  if (location.hash === '#sign-in') return 'sign-in'
+  if (
+    location.hash.startsWith('#stands/') ||
+    location.hash === '#stands' ||
+    location.hash === '#stands-faq'
+  )
+    return 'stands'
   return location.hash === '#shop' || location.hash === '#shop-faq'
+    ? 'shop'
+    : 'home'
 }
 function scrollToId(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  document
+    .getElementById(id)
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-type TabKey = 'home' | 'shop'
-/**
- * A single underline that slides between the Home and Shop tabs. It overshoots
- * the target and settles back, so the move reads as one continuous gesture.
- */
-function TabIndicator({
+function PageLinks({
   active,
-  offset,
+  mobile = false,
 }: {
   active: TabKey
-  offset: number
+  mobile?: boolean
 }) {
+  return (
+    <>
+      {tabs.map((tab) => (
+        <a
+          key={tab}
+          className={mobile ? undefined : 'tabLink'}
+          data-tab={tab}
+          href={`#${tab}`}
+          aria-current={active === tab ? 'page' : undefined}
+          onClick={() => scrollToId(tab)}
+        >
+          <span className="tabText">{tab[0].toUpperCase() + tab.slice(1)}</span>
+        </a>
+      ))}
+      {active !== 'sign-in' && (
+        <TabIndicator active={active} offset={mobile ? 4 : 7} />
+      )}
+    </>
+  )
+}
+function TabIndicator({ active, offset }: { active: TabKey; offset: number }) {
   const [style, setStyle] = useState<CSSProperties>({ opacity: 0 })
   const [settled, setSettled] = useState(false)
   const placed = useRef(false)
@@ -418,15 +555,23 @@ function TabIndicator({
   )
 }
 function App() {
-  const [filter, setFilter] = useState<Filter>('All stands')
-  const [nav, setNav] = useState<'menu' | 'filter' | null>(null)
+  const [nav, setNav] = useState<'menu' | null>(null)
   const [panel, setPanel] = useState<Panel>(null)
   const [reference, setReference] = useState<CustomStand>()
-  const [shopping, setShopping] = useState(isShopPage)
-  const [view, setView] = useState<{ key: TabKey; phase: 'in' | 'out' }>(() => ({
-    key: isShopPage() ? 'shop' : 'home',
-    phase: 'in',
-  }))
+  const [active, setActive] = useState(currentTab)
+  const [busy, setBusy] = useState(false)
+  const [requested, setRequested] = useState(() => location.hash.split('/')[1])
+  const account = useAccount()
+  const accountLabel = account.email ? 'My account' : 'Sign in'
+  const community = useCommunity(active === 'stands')
+  const allStands: Stand[] = [...community.posts, ...originals]
+  const available: Orderable[] = [...products, ...community.posts]
+  const [view, setView] = useState<{ key: TabKey; phase: 'in' | 'out' }>(
+    () => ({
+      key: active,
+      phase: 'in',
+    }),
+  )
   const viewKey = useRef(view.key)
   const swap = useRef<number>()
   useEffect(() => {
@@ -434,8 +579,9 @@ function App() {
   }, [view.key])
   useEffect(() => {
     function navigate() {
-      const target: TabKey = isShopPage() ? 'shop' : 'home'
-      setShopping(target === 'shop')
+      const target = currentTab()
+      setActive(target)
+      setRequested(target === 'stands' ? location.hash.split('/')[1] : '')
       setPanel(null)
       setNav(null)
       window.clearTimeout(swap.current)
@@ -444,7 +590,8 @@ function App() {
         return
       }
       // Let the current page fade out before the other one fades in.
-      const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const delay = window.matchMedia('(prefers-reduced-motion: reduce)')
+        .matches
         ? 0
         : 170
       setView((v) => ({ ...v, phase: 'out' }))
@@ -457,15 +604,28 @@ function App() {
   }, [])
   useLayoutEffect(() => {
     // A link can target a section that was not mounted on the previous page.
-    const target = document.getElementById(location.hash.slice(1))
+    const target = document.getElementById(
+      view.key === 'sign-in' ? 'home' : location.hash.slice(1).split('/')[0],
+    )
     target?.scrollIntoView({ behavior: 'instant' })
   }, [view.key])
   const [likes, setLikes] = useState<string[]>(() => {
     const data = getLocal('saved')
-    return allStands
-      .filter((s) => Array.isArray(data) && data.includes(s.id))
-      .map((s) => s.id)
+    return Array.isArray(data)
+      ? data.filter(
+          (id) =>
+            typeof id === 'string' &&
+            (originals.some((s) => s.id === id) || isMakeId(id)),
+        )
+      : []
   })
+  const requestedStand = allStands.find((stand) => stand.id === requested)
+  useEffect(() => {
+    if (view.key !== 'stands' || !requestedStand) return
+    setFeedback('')
+    setPanel(requestedStand)
+    setRequested('')
+  }, [requestedStand, view.key])
   const [draft, setDraft] = useState<Draft>(() => ({
     ...blank,
     ...getLocal('draft'),
@@ -477,20 +637,29 @@ function App() {
   const [bag, setBag] = useState<Bag>(() => {
     const data = getLocal('bag')
     const initial: Bag = {}
-    for (const { id } of products) {
+    for (const id of Object.keys(data || {})) {
+      if (!products.some((s) => s.id === id) && !isMakeId(id)) continue
       const qty = data?.[id]
       if (Number.isInteger(qty) && qty > 0 && qty <= quantityLimit)
         initial[id] = qty
     }
     return initial
   })
-  const items = products.filter((s) => bag[s.id])
+  const items = available.filter((s) => bag[s.id])
+  const missing = Object.keys(bag).length !== items.length
+  const savedItems = allStands.filter((s) => likes.includes(s.id))
   const count = items.reduce((sum, s) => sum + bag[s.id], 0)
   const quote = [
     'Hi SHOWCHASR! Could I get a quote for these stands?',
-    ...items.map((s) => `${bag[s.id]} × ${s.name}`),
+    ...items.map(
+      (s) =>
+        `${bag[s.id]} × ${s.name}` +
+        ('maker' in s
+          ? ` by ${s.maker} (${s.holder})\n${standLink(s.id)}`
+          : ''),
+    ),
   ].join('\n')
-  function changeQuantity(s: Product, qty: number) {
+  function changeQuantity(s: Orderable, qty: number) {
     const next = { ...bag, [s.id]: qty }
     if (!qty) delete next[s.id]
     setBag(next)
@@ -518,6 +687,10 @@ function App() {
     }
   }, [])
   function open(p: Panel) {
+    if (location.hash.startsWith('#stands/')) {
+      history.replaceState(null, '', '#stands')
+      setRequested('')
+    }
     setNav(null)
     setPanel(p)
     setFeedback('')
@@ -547,7 +720,7 @@ function App() {
       </button>
     )
   }
-  function addButton(s: Product) {
+  function addButton(s: Orderable) {
     const full = bag[s.id] === quantityLimit
     return (
       <button
@@ -569,14 +742,17 @@ function App() {
           <Render item={s} />
           <div className="productTitle">
             <span>
-              <small>{s.type}</small>
+              <small>
+                {'maker' in s ? `Community · ${s.category}` : s.type}
+              </small>
               {s.name}
+              {'maker' in s && <span className="credit">by {s.maker}</span>}
             </span>
             <ArrowUpRight size={22} />
           </div>
         </button>
         {likeButton(s)}
-        {'description' in s && addButton(s)}
+        {'description' in s && view.key !== 'stands' && addButton(s)}
       </article>
     )
   }
@@ -617,85 +793,20 @@ function App() {
         >
           <Brand />
           <nav className="tabs" aria-label="Primary pages">
-            <a
-              data-tab="home"
-              href="#home"
-              aria-current={shopping ? undefined : 'page'}
-              onClick={() => scrollToId('home')}
-            >
-              <span className="tabText">Home</span>
-            </a>
-            <a
-              data-tab="shop"
-              href="#shop"
-              aria-current={shopping ? 'page' : undefined}
-              onClick={() => scrollToId('shop')}
-            >
-              <span className="tabText">Shop</span>
-            </a>
-            <TabIndicator active={shopping ? 'shop' : 'home'} offset={4} />
+            <PageLinks active={active} mobile />
           </nav>
           <nav
             className={'mainNav' + (nav === 'menu' ? ' expanded' : '')}
             aria-label="Main navigation"
           >
-            <a
-              className="tabLink"
-              data-tab="home"
-              href="#home"
-              aria-current={shopping ? undefined : 'page'}
-              onClick={() => scrollToId('home')}
-            >
-              <span className="tabText">Home</span>
+            <PageLinks active={active} />
+            <a className="mobileLink" href="#sign-in">
+              {accountLabel}
             </a>
-            <a
-              className="tabLink"
-              data-tab="shop"
-              href="#shop"
-              aria-current={shopping ? 'page' : undefined}
-              onClick={() => scrollToId('shop')}
-            >
-              <span className="tabText">Shop</span>
-            </a>
-            <div
-              className="drop"
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) setNav(null)
-              }}
-            >
-              <button
-                aria-expanded={nav === 'filter'}
-                onClick={() => setNav(nav === 'filter' ? null : 'filter')}
-              >
-                Stands{' '}
-                <span className="chev" aria-hidden="true">
-                  <ChevronDown size={16} />
-                </span>
-              </button>
-              {/* Always mounted so it can animate open and closed. */}
-              <div className={'dropdown' + (nav === 'filter' ? ' open' : '')}>
-                {filters.map((f, i) => (
-                  <a
-                    key={f}
-                    href="#stands"
-                    style={{ '--i': i } as CSSProperties}
-                    onClick={() => {
-                      setFilter(f)
-                      setNav(null)
-                    }}
-                  >
-                    {f === 'All stands' ? f : f + ' stands'}
-                  </a>
-                ))}
-              </div>
-            </div>
             <a
               className="mobileLink"
-              href="#stands"
-              onClick={() => {
-                setFilter('All stands')
-                scrollToId('stands')
-              }}
+              href="#featured"
+              onClick={() => scrollToId('featured')}
             >
               Featured stands
             </a>
@@ -706,12 +817,30 @@ function App() {
             >
               How it works
             </a>
-            <a href={shopping ? '#shop-faq' : '#faq'}>FAQ</a>
+            <a
+              href={
+                active === 'home' || active === 'sign-in'
+                  ? '#faq'
+                  : `#${active}-faq`
+              }
+            >
+              FAQ
+            </a>
             <a href={emailLink()}>Email us</a>
             <div className="mobileLink">{customButton}</div>
-            <TabIndicator active={shopping ? 'shop' : 'home'} offset={7} />
           </nav>
           <div className="navActions">
+            <ThemeButton />
+            <a
+              className={'accountNav' + (account.email ? ' signedIn' : '')}
+              href="#sign-in"
+              aria-label={accountLabel}
+              title={accountLabel}
+              aria-current={active === 'sign-in' ? 'page' : undefined}
+            >
+              <UserRound size={21} />
+              <span>{accountLabel}</span>
+            </a>
             <button
               className="iconBtn favorites"
               aria-label={`Saved stands (${likes.length})`}
@@ -742,7 +871,26 @@ function App() {
       </header>
       <main>
         <div className={'page ' + view.phase}>
-          {view.key === 'shop' ? (
+          {view.key === 'sign-in' ? (
+            <AccountPage account={account} />
+          ) : view.key === 'stands' ? (
+            <div id="stands">
+              {requested &&
+                community.status === 'ready' &&
+                !requestedStand && (
+                  <p role="status" className="wrap muted">
+                    That stand is no longer available.
+                  </p>
+                )}
+              <Gallery
+                items={allStands}
+                tile={tile}
+                build={() => build()}
+                post={() => open('post')}
+                community={community}
+              />
+            </div>
+          ) : view.key === 'shop' ? (
             <section className="wrap shop" id="shop">
               <div className="eyebrow">
                 <Streaks />
@@ -776,46 +924,22 @@ function App() {
               <Hero build={() => build()} />
               <div className="wrap jumpBar">
                 <span className="jumpLabel">On this page</span>
-                <a href="#stands">Featured stands</a>
+                <a href="#featured">Featured stands</a>
                 <a href="#custom">How it works</a>
               </div>
-              <section className="wrap catalog" id="stands">
-                <div className="sectionHead">
-                  <h2>
-                    <Streaks />
-                    Featured stands
-                  </h2>
-                  <div
-                    className="filters"
-                    role="group"
-                    aria-label="Filter stands"
-                  >
-                    {filters.map((f) => (
-                      <button
-                        key={f}
-                        onClick={() => setFilter(f)}
-                        aria-pressed={f === filter}
-                      >
-                        {f}
-                      </button>
-                    ))}
-                  </div>
+              <section className="wrap catalog" id="featured">
+                <h2>
+                  <Streaks />
+                  Featured stands
+                </h2>
+                <div className="featuredSoon">
+                  <img src="./mark.svg?v=signature-s" width="46" height="48" alt="" />
+                  <p>Coming soon</p>
+                  <a href="#stands">
+                    Browse all stands{' '}
+                    <ArrowRight size={17} aria-hidden="true" />
+                  </a>
                 </div>
-                <div className="grid" data-filter={filter}>
-                  {stands
-                    .filter((s) => filter === 'All stands' || s.type === filter)
-                    .map(tile)}
-                  <button className="newTile" onClick={() => build()}>
-                    <Plus />
-                    <b>Have another idea?</b>
-                    <span>
-                      Design your own <ArrowUpRight size={17} />
-                    </span>
-                  </button>
-                </div>
-                <p className="muted">
-                  Sample designs shown. Cards and cases not included.
-                </p>
               </section>
               <section className="how" id="custom">
                 <div className="wrap">
@@ -827,7 +951,7 @@ function App() {
                     {[
                       [
                         'Pick your theme',
-                        'Choose a stand above or start with a player, team or character of your own.',
+                        'Choose a stand from the gallery or start with a player, team or character of your own.',
                       ],
                       [
                         'Make it yours',
@@ -852,26 +976,28 @@ function App() {
               </section>
             </>
           )}
-          <section
-            className="wrap faq"
-            id={view.key === 'shop' ? 'shop-faq' : 'faq'}
-          >
-            <h2>
-              <Streaks />
-              FAQ
-            </h2>
-            <div>
-              {questions.map(([q, a]) => (
-                <details key={q}>
-                  <summary>
-                    {q}
-                    <Plus size={20} />
-                  </summary>
-                  <p>{a}</p>
-                </details>
-              ))}
-            </div>
-          </section>
+          {view.key !== 'sign-in' && (
+            <section
+              className="wrap faq"
+              id={view.key === 'home' ? 'faq' : `${view.key}-faq`}
+            >
+              <h2>
+                <Streaks />
+                FAQ
+              </h2>
+              <div>
+                {questions.map(([q, a]) => (
+                  <details key={q}>
+                    <summary>
+                      {q}
+                      <Plus size={20} />
+                    </summary>
+                    <p>{a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </main>
       <footer>
@@ -881,17 +1007,44 @@ function App() {
             <Mail size={16} /> {teamEmail}
           </a>
           <span>© {new Date().getFullYear()} Showchasr</span>
-          <a href={shopping ? '#shop' : '#home'}>Back to top ↑</a>
+          <a href={`#${active}`}>Back to top ↑</a>
         </div>
       </footer>
       {panel && (
         <Modal
           key={typeof panel === 'string' ? panel : panel.id}
+          busy={busy}
           close={() => open(null)}
         >
-          {panel === 'bag' ? (
+          {panel === 'post' || panel === 'postDraft' ? (
+            <PublishForm
+              initial={panel === 'postDraft' ? draft : undefined}
+              onBusy={setBusy}
+              onPublish={(post) => {
+                community.published(post)
+                open(post)
+                location.hash = `stands/${post.id}`
+              }}
+            />
+          ) : panel === 'bag' ? (
             <>
               <h2 id="dialog-title">Your bag</h2>
+              {missing && (
+                <p role="status">
+                  {community.status === 'loading' ? (
+                    'Loading community stands…'
+                  ) : community.status === 'error' ? (
+                    <>
+                      Some stands could not load.{' '}
+                      <button className="emailLink" onClick={community.refresh}>
+                        Retry
+                      </button>
+                    </>
+                  ) : (
+                    'A community stand is no longer available and has been excluded.'
+                  )}
+                </p>
+              )}
               {count ? (
                 <>
                   <p>
@@ -903,6 +1056,9 @@ function App() {
                       <Render item={s} />
                       <div>
                         <strong>{s.name}</strong>
+                        {'maker' in s && (
+                          <span className="credit">by {s.maker}</span>
+                        )}
                         <div className="quantity">
                           <button
                             aria-label={`Decrease ${s.name} quantity`}
@@ -955,7 +1111,7 @@ function App() {
                   )}
                   <a
                     className="draftLink"
-                    href="#shop"
+                    href={active === 'stands' ? '#stands' : '#shop'}
                     onClick={() => open(null)}
                   >
                     Continue shopping <ArrowRight size={17} />
@@ -986,17 +1142,22 @@ function App() {
                   View saved design <ArrowRight size={18} />
                 </button>
               )}
-              {likes.length ? (
-                <div className="savedGrid">
-                  {allStands.filter((s) => likes.includes(s.id)).map(tile)}
-                </div>
+              {likes.length > savedItems.length && (
+                <p role="status">
+                  {community.status === 'loading'
+                    ? 'Loading saved stands…'
+                    : 'Some saved stands are unavailable.'}
+                </p>
+              )}
+              {savedItems.length ? (
+                <div className="savedGrid">{savedItems.map(tile)}</div>
               ) : (
                 <div className="empty">
                   <Heart size={38} />
                   <h3>No favorites yet</h3>
                   <p>Select the heart on a stand to save it here.</p>
                   <a className="btn" href="#stands" onClick={() => open(null)}>
-                    Explore stands <ArrowDown size={18} />
+                    Explore stands <ArrowRight size={18} />
                   </a>
                 </div>
               )}
@@ -1015,7 +1176,15 @@ function App() {
                 </figure>
               )}
               <h2 id="dialog-title">Design your stand</h2>
-              <p>Describe your idea to create a shareable design brief.</p>
+              <div>
+                <p>Describe your idea for a private quote.</p>
+                <button
+                  className="draftLink postLink"
+                  onClick={() => open('postDraft')}
+                >
+                  <Camera size={18} /> Already received it? Post a photo
+                </button>
+              </div>
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -1068,15 +1237,13 @@ function App() {
                       setDraft({ ...draft, holder: e.target.value })
                     }
                   >
-                    {[
-                      'Not sure yet',
-                      'Graded slab',
-                      'Magnetic one-touch',
-                      'Top loader',
-                      'Other (describe below)',
-                    ].map((h) => (
-                      <option key={h}>{h}</option>
-                    ))}
+                    {holders
+                      .map((value) =>
+                        value === 'Other' ? 'Other (describe below)' : value,
+                      )
+                      .map((h) => (
+                        <option key={h}>{h}</option>
+                      ))}
                   </select>
                 </label>
                 <label>
@@ -1105,6 +1272,12 @@ function App() {
                 This won’t place an order.
               </p>
               <pre>{brief}</pre>
+              <button
+                className="draftLink postLink"
+                onClick={() => open('postDraft')}
+              >
+                <Camera size={18} /> Post a photo of your finished stand
+              </button>
               <a
                 className="btn emailRequest"
                 href={emailLink('Custom stand request', brief)}
@@ -1142,24 +1315,107 @@ function App() {
             </>
           ) : (
             <>
-              <Render item={panel} />
-              <small>{panel.type} • Sample design</small>
+              <Render item={panel} detail />
+              <small>
+                {panel.type} •{' '}
+                {'maker' in panel
+                  ? panel.category
+                  : panel.id === 'minimal'
+                    ? 'Top loader'
+                    : 'Sample design'}
+              </small>
               <h2 id="dialog-title">{panel.name}</h2>
               <p>
+                {'maker' in panel && (
+                  <strong className="byline">
+                    By {panel.maker} · {panel.holder}
+                  </strong>
+                )}
                 {'description' in panel
                   ? panel.description
                   : `${panel.palette}. Customize the stand to match your card and holder.`}{' '}
-                Card and case not included.
-              </p>
-              <div className="actions">
-                {'description' in panel ? (
-                  addButton(panel)
+                {'maker' in panel ? (
+                  <span className="credit">Card and case not included.</span>
                 ) : (
-                  <button className="btn" onClick={() => build(panel)}>
-                    Customize this stand <ArrowRight size={18} />
-                  </button>
+                  'Card and case not included.'
                 )}
-                {likeButton(panel)}
+              </p>
+              <div className="standActions">
+                <div className="actions">
+                  {'description' in panel ? (
+                    addButton(panel)
+                  ) : (
+                    <button className="btn" onClick={() => build(panel)}>
+                      Customize this stand <ArrowRight size={18} />
+                    </button>
+                  )}
+                  {likeButton(panel)}
+                </div>
+                {'maker' in panel && (
+                  <>
+                    <p className="muted">
+                      Request a quote for this design from your bag.
+                    </p>
+                    <div className="textActions">
+                      <button
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(
+                              standLink(panel.id),
+                            )
+                            setFeedback('Link copied')
+                          } catch {
+                            setFeedback(standLink(panel.id))
+                          }
+                        }}
+                      >
+                        <Copy size={16} />
+                        Copy link
+                      </button>
+                      {panel.mine ? (
+                        <button
+                          disabled={busy}
+                          onClick={async () => {
+                            if (
+                              !window.confirm(
+                                'Remove this stand and its photo from the public gallery?',
+                              )
+                            )
+                              return
+                            setBusy(true)
+                            try {
+                              await community.remove(panel.id)
+                              if (bag[panel.id]) changeQuantity(panel, 0)
+                              const next = likes.filter((id) => id !== panel.id)
+                              setLikes(next)
+                              setPersisted(store('saved', next))
+                              open(null)
+                            } catch {
+                              setFeedback(
+                                'Could not remove this stand. Please try again.',
+                              )
+                            } finally {
+                              setBusy(false)
+                            }
+                          }}
+                        >
+                          <Trash2 size={16} />
+                          Remove post
+                        </button>
+                      ) : (
+                        <a
+                          href={emailLink(
+                            'Report a stand',
+                            `Please review ${standLink(panel.id)}\nReason: `,
+                          )}
+                        >
+                          Report
+                        </a>
+                      )}
+                    </div>
+                    {feedback && <p role="status">{feedback}</p>}
+                  </>
+                )}
               </div>
             </>
           )}

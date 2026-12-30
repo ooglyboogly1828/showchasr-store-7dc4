@@ -6,7 +6,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:dom": "node scripts/dropdown-test.mjs"
+    "test:dom": "node scripts/storefront-test.mjs",
+    "test:gallery": "node --test scripts/gallery-test.mjs",
+    "test:account": "node --test scripts/account-test.mjs"
   },
   "keywords": [],
   "author": "",
@@ -17,9 +19,12 @@
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource/anton": "^6.0.1",
     "@fontsource/barlow-condensed": "^6.0.1",
+    "@node-rs/argon2": "^2.2.2",
+    "libsql": "^0.5.29",
     "lucide-react": "^1.96.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/react": "^18.3.33",

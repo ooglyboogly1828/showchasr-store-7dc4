@@ -1,0 +1,338 @@
+.gallery {
+  padding-block: clamp(32px, 4vw, 68px) 42px;
+  border-bottom: 1px solid var(--edge);
+}
+.galleryHead,
+.galleryTools,
+.galleryActions,
+.photoAction,
+.searchRow,
+.photoPicker,
+.photoPicker button,
+.consent {
+  display: flex;
+  align-items: center;
+}
+.galleryHead,
+.galleryTools {
+  justify-content: space-between;
+  gap: 20px;
+}
+.gallery h1 {
+  margin: 0 0 0 0.055em;
+  font-size: clamp(46px, 5.7vw, 84px);
+}
+.galleryActions {
+  gap: 24px;
+  flex-shrink: 0;
+}
+.photoAction {
+  min-height: 44px;
+  gap: 9px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.photoAction svg,
+.photoAction:hover,
+.photoPicker svg {
+  color: var(--accent);
+}
+.galleryTools {
+  padding-block: clamp(25px, 3vw, 44px) 23px;
+}
+.galleryTools .filters button {
+  padding-inline: clamp(13px, 1.4vw, 22px);
+}
+.searchRow {
+  gap: 10px;
+}
+.searchBox,
+.categoryBox {
+  position: relative;
+}
+.searchBox {
+  width: clamp(260px, 22vw, 340px);
+}
+.searchRow svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.searchBox svg {
+  left: 14px;
+}
+.categoryBox svg {
+  right: 11px;
+}
+.searchRow input,
+.searchRow select {
+  height: 44px;
+  margin: 0;
+  padding: 0 12px 0 40px;
+  font-size: 14px;
+  background: var(--panel);
+  border-radius: 8px;
+}
+.searchRow select {
+  cursor: pointer;
+  appearance: none;
+  padding: 0 30px 0 12px;
+  font-weight: 550;
+}
+.gallery [role='status']:not(.empty) {
+  margin-bottom: 20px;
+}
+.gallery .productTitle {
+  font-size: clamp(17px, 1.4vw, 21px);
+}
+.productTitle span,
+.modalBody,
+.bagLine > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.credit,
+.byline {
+  display: block;
+}
+.credit {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-top: 5px;
+}
+.byline {
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.modalBody > .render.customerPhoto img {
+  object-fit: contain;
+  background: #0e0e10;
+}
+.standActions {
+  align-self: start;
+  padding-bottom: 4px;
+}
+.standActions .muted {
+  font-size: 13px;
+  margin-top: 12px;
+}
+.standActions .textActions {
+  margin: 10px 0 12px;
+}
+.standActions .textActions > * {
+  padding-block: 10px;
+}
+.standActions [role='status'] {
+  margin-bottom: 18px;
+}
+.postLink {
+  margin: 12px 0 0;
+  min-height: 34px;
+  text-align: left;
+}
+.publishForm .wide,
+.photoPicker {
+  grid-column: 1 / -1;
+}
+.photoPicker {
+  background: var(--field);
+  border: 1px dashed #68686e;
+  border-radius: 10px;
+  padding-right: 6px;
+}
+.photoPicker button:first-of-type {
+  flex: 1;
+  justify-content: center;
+  padding: 17px 10px;
+  gap: 14px;
+  min-height: 92px;
+  font-weight: 650;
+  text-align: left;
+}
+.photoPicker small {
+  font-weight: 450;
+  color: var(--muted);
+  letter-spacing: 0;
+  text-transform: none;
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+.photoPicker img {
+  width: 74px;
+  height: 78px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.consent {
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--secondary);
+  cursor: pointer;
+}
+.consent input {
+  accent-color: var(--accent);
+  margin: 0;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.publishForm [role='alert'] {
+  color: var(--error);
+}
+.publishForm button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (min-width: 781px) {
+  .modalBody:has(> .render) {
+    grid-template-columns: 46% minmax(0, 1fr);
+  }
+  .modalBody:has(> .customerPhoto) {
+    padding-block: 0;
+  }
+  .modalBody > .customerPhoto + small {
+    padding-top: 60px;
+  }
+}
+@media (max-width: 960px) {
+  .galleryTools {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .searchBox {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .galleryActions {
+    gap: 16px;
+  }
+}
+@media (max-width: 780px) {
+  .gallery {
+    padding-block: 28px 36px;
+  }
+  .galleryHead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+  }
+  .gallery h1 {
+    font-size: clamp(40px, 11.8vw, 65px);
+  }
+  .galleryActions {
+    gap: clamp(14px, 5vw, 27px);
+  }
+  .photoAction {
+    font-size: 14px;
+    gap: 7px;
+  }
+  .galleryTools {
+    padding-block: 20px;
+    gap: 14px;
+  }
+  .galleryTools .filters {
+    gap: 6px;
+  }
+  .galleryTools .filters button {
+    padding-inline: clamp(10px, 3vw, 19px);
+  }
+  .searchRow {
+    gap: 8px;
+  }
+  .searchRow input,
+  .searchRow select {
+    font-size: 16px;
+  }
+  .searchBox input::placeholder {
+    font-size: 13px;
+  }
+  .categoryBox {
+    width: 110px;
+  }
+  .gallery .productTitle {
+    font-size: 16px;
+  }
+  .gallery small {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .gallery .productTitle svg {
+    display: none;
+  }
+  .gallery .render {
+    aspect-ratio: 1;
+  }
+  .gallery .filters {
+    justify-content: space-between;
+  }
+  .gallery .filters button {
+    flex: 1 0 auto;
+  }
+  .mainNav .tabIndicator {
+    display: none;
+  }
+  #featured,
+  #stands-faq,
+  #shop-faq {
+    scroll-margin-top: 67px;
+  }
+}
+@media (max-width: 640px) {
+  .navBar {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: 8px 0;
+  }
+  .navBar .brand {
+    max-width: 166px;
+  }
+  nav.tabs {
+    order: 3;
+    flex-basis: 100%;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: none;
+  }
+  nav.tabs a {
+    flex: 1;
+    text-align: center;
+    font-size: 14px;
+    padding: 12px 0 14px;
+  }
+  #stands,
+  .shop {
+    scroll-margin-top: 100px;
+  }
+}
+@media (max-width: 375px) {
+  .galleryTools .filters button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .galleryActions .btn,
+  .photoAction {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .galleryActions .btn {
+    padding-inline: 12px;
+  }
+  .searchBox svg {
+    left: 9px;
+  }
+  .searchBox input {
+    padding-inline: 32px 4px;
+  }
+  .searchBox input::placeholder {
+    font-size: 12px;
+  }
+}
